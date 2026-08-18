@@ -1,0 +1,44 @@
+{
+  "name": "flyrank-capstone-widget-platform",
+  "version": "1.0.0",
+  "description": "Embeddable Widget & Lead-Capture Platform — hardened public submission API with CORS, rate limiting, spam control, geo-enrichment fallback chain, and failure-safe side effects",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "ts-node src/server.ts",
+    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "seed": "ts-node src/seed.ts",
+    "eval": "ts-node src/eval/runEval.ts",
+    "test": "vitest run"
+  },
+  "keywords": [
+    "flyrank",
+    "capstone",
+    "embeddable-widget",
+    "lead-capture",
+    "cors",
+    "rate-limiting",
+    "geo-enrichment",
+    "fallback-chain",
+    "multi-tenant"
+  ],
+  "author": "Sercan Özkan",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.7",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.2.2",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.4"
+  }
+}
