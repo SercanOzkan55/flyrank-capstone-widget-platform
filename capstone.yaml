@@ -1,0 +1,75 @@
+version: "1.0"
+name: "flyrank-capstone-widget-platform"
+track: "backend"
+capstone: "Embeddable Widget & Lead-Capture Platform"
+
+run: "npm start"
+seed: "npm run seed"
+test: "npm test"
+eval: "npm run eval"
+base_url: "http://localhost:3000"
+customer_site_url: "http://localhost:5500"
+
+# Seeded demo credentials. The plaintext keys live in .env only (see .env.example);
+# the database stores sha256(pepper + key).
+tenants:
+  - id: "ten_acme"
+    name: "Acme Coffee Roasters"
+    api_key_env: "SEED_TENANT_A_API_KEY"
+  - id: "ten_globex"
+    name: "Globex Consulting"
+    api_key_env: "SEED_TENANT_B_API_KEY"
+
+widgets:
+  - id: "wgt_demo_signup"
+    tenant: "ten_acme"
+    note: "origin-locked to http://localhost:5500"
+  - id: "wgt_demo_contact"
+    tenant: "ten_acme"
+    note: "any origin allowed"
+  - id: "wgt_demo_cta"
+    tenant: "ten_globex"
+    note: "dark popover, 3s delay"
+
+endpoints:
+  public:
+    - "GET  /widget.v1.js?id=:widgetId          versioned bundle, immutable cache"
+    - "GET  /public/widgets/:id/config          short-lived cached config + render token"
+    - "OPTIONS /public/submissions              CORS preflight"
+    - "POST /public/submissions                 the hardened public submission endpoint"
+  authenticated:
+    - "POST   /api/widgets"
+    - "GET    /api/widgets"
+    - "GET    /api/widgets/:id"
+    - "PATCH  /api/widgets/:id"
+    - "DELETE /api/widgets/:id"
+    - "GET    /api/widgets/:id/embed"
+    - "GET    /api/submissions"
+    - "GET    /api/stats"
+    - "GET    /api/jobs"
+    - "GET    /api/alerts"
+    - "GET    /api/system/health"
+    - "POST   /api/system/geo-providers        { a: bool, b: bool }"
+    - "POST   /api/system/side-effect          { forceFailure: bool }"
+    - "POST   /api/system/drain-jobs"
+    - "POST   /api/system/reset-rate-limits"
+
+probes:
+  probe_1_valid_submission:
+    endpoint: "POST /public/submissions"
+    description: "Cross-origin submission from the second-origin page is stored, enriched, and visible via GET /api/submissions"
+  probe_2_bad_payloads:
+    endpoint: "POST /public/submissions"
+    description: "Malformed, oversized and hostile payloads return 400/413 JSON errors, never a 500"
+  probe_3_rate_limit:
+    endpoint: "POST /public/submissions"
+    description: "A burst from one IP returns 429 with Retry-After while a different visitor still gets 201"
+  probe_4_geo_fallback:
+    endpoint: "POST /api/system/geo-providers"
+    description: "Provider A down -> B enriches; both down -> submission still stored with geoError=all_geo_providers_failed"
+  probe_5_safe_side_effect:
+    endpoint: "POST /api/system/side-effect"
+    description: "Forced side-effect failure still returns 201, stores the row, retries in background and raises an alert"
+  probe_6_honeypot:
+    endpoint: "POST /public/submissions"
+    description: "A filled honeypot field yields an indistinguishable 200, zero rows stored, spamBlocked incremented"
