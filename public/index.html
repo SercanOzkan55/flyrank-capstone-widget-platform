@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Widget Platform — Owner Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --fg: #e8eaef;
+    --muted: #98a0ae;
+    --accent: #6ea8fe;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+  }
+  header {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+  header .spacer { flex: 1; }
+  input[type=text] {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 13px;
+    min-width: 220px;
+  }
+  button {
+    background: var(--accent);
+    color: #0b1020;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.ghost {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--border);
+  }
+  main { padding: 24px 28px 64px; display: grid; gap: 20px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .card .value { font-size: 26px; font-weight: 650; margin-top: 6px; }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  section h2 { margin: 0 0 14px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  tr:last-child td { border-bottom: none; }
+  code {
+    font-family: ui-monospace, Consolas, monospace;
+    background: var(--panel-2);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 12px;
+    word-break: break-all;
+  }
+  .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill.ok { background: rgba(74,222,128,0.14); color: var(--ok); }
+  .pill.warn { background: rgba(251,191,36,0.14); color: var(--warn); }
+  .pill.bad { background: rgba(248,113,113,0.14); color: var(--bad); }
+  .empty { color: var(--muted); padding: 12px 2px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Widget Platform · Owner Dashboard</h1>
+    <div class="spacer"></div>
+    <input id="apiKey" type="text" placeholder="API key" />
+    <button id="load">Load</button>
+    <button id="refresh" class="ghost">Refresh</button>
+  </header>
+
+  <main>
+    <div class="cards" id="cards"></div>
+
+    <section>
+      <h2>Widgets &amp; embed snippets</h2>
+      <div id="widgets"><div class="empty">Enter an API key and press Load.</div></div>
+    </section>
+
+    <section>
+      <h2>Submissions</h2>
+      <div id="submissions"><div class="empty">No data yet.</div></div>
+    </section>
+
+    <section>
+      <h2>Geography</h2>
+      <div id="geo"><div class="empty">No data yet.</div></div>
+    </section>
+
+    <section>
+      <h2>Background jobs &amp; alerts</h2>
+      <div class="row" style="margin-bottom:12px">
+        <button class="ghost" id="failSideEffect">Break the side effect</button>
+        <button class="ghost" id="healSideEffect">Repair it</button>
+        <button class="ghost" id="killGeoA">Kill geo provider A</button>
+        <button class="ghost" id="killGeoBoth">Kill both providers</button>
+        <button class="ghost" id="healGeo">Restore providers</button>
+      </div>
+      <div id="jobs"><div class="empty">No data yet.</div></div>
+    </section>
+  </main>
+
+<script>
+  var keyInput = document.getElementById('apiKey');
+  keyInput.value = localStorage.getItem('flyrank_api_key') || '';
+
+  function api(path, options) {
+    options = options || {};
+    options.headers = Object.assign(
+      { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keyInput.value },
+      options.headers || {}
+    );
+    return fetch('/api' + path, options).then(function (res) {
+      return res.json().then(function (body) { return { status: res.status, body: body }; });
+    });
+  }
+
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderCards(stats) {
+    var t = stats.totals;
+    document.getElementById('cards').innerHTML = [
+      ['Widgets', t.widgets], ['Submissions', t.submissions], ['Spam blocked', t.spamBlocked],
+      ['Geo enriched', t.enriched], ['Degraded (no geo)', t.degradedEnrichment]
+    ].map(function (pair) {
+      return '<div class="card"><div class="label">' + pair[0] + '</div><div class="value">' + pair[1] + '</div></div>';
+    }).join('');
+  }
+
+  function renderWidgets(widgets) {
+    if (!widgets.length) {
+      document.getElementById('widgets').innerHTML = '<div class="empty">No widgets for this tenant.</div>';
+      return;
+    }
+    document.getElementById('widgets').innerHTML =
+      '<table><tr><th>Widget</th><th>Type</th><th>Origins</th><th>Embed snippet</th></tr>' +
+      widgets.map(function (w) {
+        return '<tr><td><strong>' + esc(w.title) + '</strong><br><code>' + esc(w.id) + '</code></td>' +
+          '<td>' + esc(w.type) + '</td>' +
+          '<td>' + (w.allowedOrigins.length ? w.allowedOrigins.map(esc).join('<br>') : '<span class="pill warn">any</span>') + '</td>' +
+          '<td><code>' + esc(w.embedSnippet) + '</code></td></tr>';
+      }).join('') + '</table>';
+  }
+
+  function renderSubmissions(rows) {
+    if (!rows.length) {
+      document.getElementById('submissions').innerHTML = '<div class="empty">No submissions yet.</div>';
+      return;
+    }
+    document.getElementById('submissions').innerHTML =
+      '<table><tr><th>When</th><th>Widget</th><th>Data</th><th>Geo</th><th>Side effect</th></tr>' +
+      rows.map(function (s) {
+        var geo = s.geo
+          ? esc(s.geo.city || '?') + ', ' + esc(s.geo.country || '?') + ' <span class="pill ok">' + esc(s.geo.provider) + '</span>'
+          : '<span class="pill warn">' + esc(s.geoError || 'none') + '</span>';
+        geo += '<br><code>' + esc(s.enrichedFromIp) + '</code>';
+        var se = s.sideEffect.status;
+        var cls = se === 'delivered' ? 'ok' : se === 'failed' ? 'bad' : 'warn';
+        return '<tr><td>' + esc(s.createdAt.replace('T', ' ').slice(0, 19)) + '</td>' +
+          '<td><code>' + esc(s.widgetId) + '</code></td>' +
+          '<td>' + Object.keys(s.data).map(function (k) { return esc(k) + ': ' + esc(s.data[k]); }).join('<br>') + '</td>' +
+          '<td>' + geo + '</td>' +
+          '<td><span class="pill ' + cls + '">' + esc(se) + '</span> ' + esc(s.sideEffect.attempts) + ' try</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  function renderGeo(stats) {
+    if (!stats.perCountry.length) {
+      document.getElementById('geo').innerHTML = '<div class="empty">No geo data yet.</div>';
+      return;
+    }
+    document.getElementById('geo').innerHTML =
+      '<table><tr><th>Country</th><th>Code</th><th>Submissions</th></tr>' +
+      stats.perCountry.map(function (c) {
+        return '<tr><td>' + esc(c.country) + '</td><td><code>' + esc(c.countryCode) + '</code></td><td>' + c.submissions + '</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  function renderJobs(jobs, alerts) {
+    var jobRows = jobs.slice(-8).reverse().map(function (j) {
+      var cls = j.status === 'delivered' ? 'ok' : j.status === 'failed' ? 'bad' : 'warn';
+      return '<tr><td><code>' + esc(j.submissionId) + '</code></td><td><span class="pill ' + cls + '">' + esc(j.status) +
+        '</span></td><td>' + j.attempts + '</td><td>' + esc(j.lastError || '—') + '</td></tr>';
+    }).join('');
+
+    var alertRows = alerts.slice(-5).reverse().map(function (a) {
+      return '<tr><td colspan="4"><span class="pill bad">alert</span> ' + esc(a.message) + ' — <code>' +
+        esc(JSON.stringify(a.context)) + '</code></td></tr>';
+    }).join('');
+
+    document.getElementById('jobs').innerHTML = jobs.length || alerts.length
+      ? '<table><tr><th>Submission</th><th>Status</th><th>Attempts</th><th>Last error</th></tr>' + jobRows + alertRows + '</table>'
+      : '<div class="empty">No background jobs yet.</div>';
+  }
+
+  function loadAll() {
+    localStorage.setItem('flyrank_api_key', keyInput.value);
+    Promise.all([api('/stats'), api('/widgets'), api('/submissions'), api('/jobs'), api('/alerts')])
+      .then(function (results) {
+        if (results[0].status === 401) {
+          document.getElementById('widgets').innerHTML = '<div class="empty">Invalid API key.</div>';
+          return;
+        }
+        renderCards(results[0].body.data);
+        renderWidgets(results[1].body.data);
+        renderSubmissions(results[2].body.data);
+        renderGeo(results[0].body.data);
+        renderJobs(results[3].body.data, results[4].body.data);
+      });
+  }
+
+  function control(path, payload) {
+    return api(path, { method: 'POST', body: JSON.stringify(payload) }).then(loadAll);
+  }
+
+  document.getElementById('load').onclick = loadAll;
+  document.getElementById('refresh').onclick = loadAll;
+  document.getElementById('failSideEffect').onclick = function () { control('/system/side-effect', { forceFailure: true }); };
+  document.getElementById('healSideEffect').onclick = function () { control('/system/side-effect', { forceFailure: false }); };
+  document.getElementById('killGeoA').onclick = function () { control('/system/geo-providers', { a: false, b: true }); };
+  document.getElementById('killGeoBoth').onclick = function () { control('/system/geo-providers', { a: false, b: false }); };
+  document.getElementById('healGeo').onclick = function () { control('/system/geo-providers', { a: true, b: true }); };
+
+  if (keyInput.value) loadAll();
+</script>
+</body>
+</html>
